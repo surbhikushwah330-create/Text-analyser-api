@@ -6,10 +6,18 @@ from pydantic import BaseModel, Field
 app = FastAPI(
     title="Text Analyzer API",
     description="Analyze text using a simple API",
-    version="1.0.0"
+    version="2.0.0"
 )
 
-API_KEY = os.getenv("API_KEY")
+owner_key = os.getenv("API_KEY", "")
+
+customer_keys = {
+    key.strip()
+    for key in os.getenv("CUSTOMER_API_KEYS", "").split(",")
+    if key.strip()
+}
+
+valid_keys = customer_keys | {owner_key} - {""}
 
 class TextRequest(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
@@ -23,7 +31,8 @@ def home():
 
 @app.post("/analyze")
 def analyze(data: TextRequest, x_api_key: str = Header(None)):
-    if not API_KEY or x_api_key != API_KEY:
+
+    if not x_api_key or x_api_key not in valid_keys:
         raise HTTPException(status_code=401, detail="Invalid API Key")
 
     text = data.text.strip()
@@ -35,6 +44,9 @@ def analyze(data: TextRequest, x_api_key: str = Header(None)):
         "status": "success",
         "words": len(text.split()),
         "characters": len(text),
-        "sentences": text.count(".") + text.count("?") + text.count("!")
+        "sentences": (
+            text.count(".") +
+            text.count("?") +
+            text.count("!")
+        )
 }
-  
